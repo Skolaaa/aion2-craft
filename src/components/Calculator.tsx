@@ -5,7 +5,7 @@ import { taxLabel } from '../state/format.ts'
 import type { ListState } from '../state/list.ts'
 import type { OpenSetting } from '../state/openSetting.ts'
 import { planWanted, type Planning } from '../state/planning.ts'
-import { bestMargins, DEFAULT_SCAN_SORT, nextSort, type ScanKey, type ScanRow, type ScanSort } from '../state/scan.ts'
+import { bestRows, DAILY_SORT, DEFAULT_SCAN_SORT, nextSort, type ScanKey, type ScanRow, type ScanSort } from '../state/scan.ts'
 import type { Target, View } from '../state/target.ts'
 import type { PriceOverrides } from '../state/useOverrides.ts'
 import type { OwnedStock } from '../state/useOwned.ts'
@@ -82,6 +82,8 @@ export function Calculator({ planning, freshness, requestLadders, target, overri
           />
           {plan && !freshness.pending && (
             <Details
+              key={craftable.item.id}
+              onQuantity={(quantity) => onTarget({ quantity })}
               plan={plan}
               planning={planning}
               overrides={overrides}
@@ -107,15 +109,25 @@ interface HomeProps {
   onOpen(itemId: ItemId): void
 }
 
-/** The calculator with no item open: the watchlist, then the five best margins, over one scan. */
+/** The calculator with no item open: the watchlist, the best Kina a day, then the best margins, over one scan. */
 function Home({ planning, loading, watchlist, onOpen }: HomeProps) {
   const { world, options } = planning
   const scan = useScan(planning)
-  const best = useMemo(() => bestMargins(scan, 5), [scan])
+  const best = useMemo(() => bestRows(scan, 5, DEFAULT_SCAN_SORT), [scan])
+  const daily = useMemo(() => bestRows(scan, 5, DAILY_SORT), [scan])
   const shared = { world: world.name, loading, onOpen }
   return (
     <>
       {watchlist.watched.size > 0 && <Watching {...shared} scan={scan} tax={options.taxRate} watchlist={watchlist} />}
+      <HomeSection
+        {...shared}
+        id="daily"
+        title="Best sellers"
+        meta="Ranked by margin times what sells here in a day, over the last 28 days. A ceiling, since other crafters share those sales."
+        rows={daily}
+        sort={DAILY_SORT}
+        empty="No craft that pays has sold here in the last 28 days."
+      />
       <HomeSection
         {...shared}
         id="best"

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildCatalog, type RatesFile, type RecipesFile } from './catalog.ts'
-import { expBetween, expPerAttempt, planLeveling, type LevelingInput } from './leveling.ts'
+import { expBetween, expPerAttempt, planLeveling, recipeRun, type LevelingInput } from './leveling.ts'
 import type { Mastery, Recipe, RecipeId } from './types.ts'
 
 const MASTERY: Mastery = { Blacksmithing: 0, Tailoring: 0, Jewelcrafting: 0, Alchemy: 0, Cooking: 0 }
@@ -42,8 +42,10 @@ interface Route {
   codes?: RatesFile['recipes']
 }
 
-function plan(route: Route, from: number, to: number) {
-  const input: LevelingInput = {
+const plan = (route: Route, from: number, to: number) => planLeveling(inputOf(route, from, to))
+
+function inputOf(route: Route, from: number, to: number): LevelingInput {
+  return {
     profession: 'Alchemy',
     from,
     to,
@@ -54,7 +56,6 @@ function plan(route: Route, from: number, to: number) {
     expOf: (recipe) => route.exp[recipe.id],
     kinaPerAttempt: (recipe, level) => (typeof route.kina === 'function' ? route.kina(recipe.id, level) : (route.kina as Record<RecipeId, number>)[recipe.id]),
   }
-  return planLeveling(input)
 }
 
 describe('expBetween', () => {
@@ -152,5 +153,21 @@ describe('planLeveling', () => {
     const route = { recipes: [recipe], exp: { 10: 100 }, kina: { 10: 100 } }
     // flat rates of 1: 0.8 * 1.0 + 0.2 * 1.3 = 1.06 of 100 EXP per attempt
     expect(plan(route, 1, 2).attempts).toBeCloseTo(10 / 106)
+  })
+})
+
+describe('recipeRun', () => {
+  const recipes = [craft(1, 1), craft(2, 3)]
+  const input = inputOf({ recipes, exp: { 1: 10, 2: 20 }, kina: { 1: 5, 2: 4 } }, 1, 5)
+
+  it('covers the levels from where the recipe unlocks, with that recipe alone', () => {
+    // Levels 1 to 4 need 100 EXP, levels 3 and 4 need 70.
+    expect(recipeRun(input, recipes[0])).toEqual({ from: 1, attempts: 10, exp: 100, kina: 50 })
+    expect(recipeRun(input, recipes[1])).toEqual({ from: 3, attempts: 3.5, exp: 70, kina: 14 })
+  })
+
+  it('is null when the recipe unlocks too late or has no price', () => {
+    expect(recipeRun(input, craft(3, 5))).toBeNull()
+    expect(recipeRun({ ...input, kinaPerAttempt: () => Infinity }, recipes[0])).toBeNull()
   })
 })

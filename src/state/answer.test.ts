@@ -52,7 +52,7 @@ function answer(
   const catalog = catalogOf(recipes)
   const prices = makePriceBook({
     manual: new Map(),
-    market: new Map(Object.entries(market).map(([id, lowest]) => [Number(id), { lowest, listings: 3, soldAvg: null, capturedAt: '' }])),
+    market: new Map(Object.entries(market).map(([id, lowest]) => [Number(id), { lowest, listings: 3, soldAvg: null, unitsSold: null, capturedAt: '' }])),
     npc: new Map(),
   })
   const plan = planCraft({
@@ -301,5 +301,16 @@ describe('depth helpers', () => {
     const shopping = [{ ...plan.shopping[0], depth: depth(2, 9, 2, true, '2026-10-20T00:00:00Z') }]
     const market = { lowest: 1, soldAvg: null, listings: 1, cost: 1, depth: depth(1, 1) }
     expect(depthCapturedAt({ ...plan, shopping, targets: [{ ...plan.targets[0], market }] })).toBe('2026-10-06T11:53:19Z')
+  })
+})
+
+describe('the sentence at a quantity', () => {
+  const text = (kind: 'craft' | 'buy', margin: number, quantity?: number) =>
+    sentenceOf({ kind, gap: 500, margin }, { itemName: String, worldName: 'Test', taxRate: 0.05, quantity }).map((part) => part.text).join('')
+
+  it('speaks of the whole run above one, since the margin is for all of it', () => {
+    expect(text('craft', 100)).toBe('Craft it if you need one. Expected cost is 500 Kina under the lowest listing. Selling one earns 100 Kina after 5% tax.')
+    expect(text('craft', 100, 2219)).toBe('Craft them if you need 2,219. Expected cost is 500 Kina under the lowest listing. Selling all 2,219 earns 100 Kina after 5% tax.')
+    expect(text('buy', -100, 2)).toBe('Buy them if you need 2. The lowest listing is 500 Kina under the expected cost. Selling all 2 would lose 100 Kina after 5% tax.')
   })
 })

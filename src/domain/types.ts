@@ -57,6 +57,8 @@ export interface MarketQuote {
   lowest: number | null
   listings: number
   soldAvg: number | null
+  /** Units sold on the world in the last 28 days, null when the exchange has no statistics. */
+  unitsSold: number | null
   capturedAt: string
 }
 

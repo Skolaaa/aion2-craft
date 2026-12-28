@@ -45,7 +45,7 @@ function plan(world: World, market: Record<number, number>, wanted: [ItemId, num
   }
   const prices = makePriceBook({
     manual: new Map(),
-    market: new Map(Object.entries(market).map(([id, lowest]) => [Number(id), { lowest, listings: 1, soldAvg: null, capturedAt: '' }])),
+    market: new Map(Object.entries(market).map(([id, lowest]) => [Number(id), { lowest, listings: 1, soldAvg: null, unitsSold: null, capturedAt: '' }])),
     npc: new Map(),
     ladders: new Map(Object.entries(ladders ?? {}).map(([id, ladder]) => [Number(id), ladder])),
   })

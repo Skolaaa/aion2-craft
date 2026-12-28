@@ -1,6 +1,7 @@
 import type { Item, PlanResult, Profession } from '../domain/types.ts'
 import { answerOf, targetStatus, type TargetStatus, type Verdict } from './answer.ts'
 import { planWanted, type Planning } from './planning.ts'
+import { dailyProfit, soldPerDay } from './profit.ts'
 import { matches, termsOf } from './search.ts'
 
 export interface ScanRow {
@@ -16,6 +17,10 @@ export interface ScanRow {
   listings: number
   margin: number | null
   marginPct: number | null
+  /** Units sold per day on the world over the last 28 days. */
+  soldPerDay: number | null
+  /** Kina a day if every one of those sales were the player's. */
+  perDay: number | null
 }
 
 export function scanCraftables(planning: Planning): ScanRow[] {
@@ -25,6 +30,7 @@ export function scanCraftables(planning: Planning): ScanRow[] {
     if (!plan) continue
     const [target] = plan.targets
     const recipe = planning.catalog.recipes.get(target.root.recipeId)
+    const quote = planning.market.get(craftable.item.id)
     const { verdict } = answerOf(plan, planning)
     rows.push({
       item: craftable.item,
@@ -39,12 +45,14 @@ export function scanCraftables(planning: Planning): ScanRow[] {
       listings: target.market?.listings ?? 0,
       margin: target.margin,
       marginPct: target.marginPct,
+      soldPerDay: soldPerDay(quote),
+      perDay: dailyProfit(target.unitCost, target.market?.lowest ?? null, quote, planning.options.taxRate),
     })
   }
   return rows
 }
 
-export type ScanKey = 'item' | 'cost' | 'lowest' | 'margin' | 'marginPct'
+export type ScanKey = 'item' | 'cost' | 'lowest' | 'margin' | 'marginPct' | 'soldPerDay' | 'perDay'
 
 export interface Sort<Key extends string> {
   key: Key
@@ -57,16 +65,24 @@ export interface ScanQuery {
   profession: Profession | null
   name: string
   showHidden: boolean
+  /** Leave out what sells less often than this many a day. 0 keeps everything, items without statistics included. */
+  minSold: number
   sort: ScanSort
 }
 
-export const DEFAULT_SCAN_SORT: ScanSort = { key: 'margin', direction: 'desc' }
+/** A sort the home sections rank by. */
+export type RankSort = Sort<'margin' | 'perDay'>
+
+export const DEFAULT_SCAN_SORT: RankSort = { key: 'margin', direction: 'desc' }
+export const DAILY_SORT: RankSort = { key: 'perDay', direction: 'desc' }
 
 const VALUE: Record<Exclude<ScanKey, 'item'>, (row: ScanRow) => number | null> = {
   cost: (row) => row.cost,
   lowest: (row) => row.lowest,
   margin: (row) => row.margin,
   marginPct: (row) => row.marginPct,
+  soldPerDay: (row) => row.soldPerDay,
+  perDay: (row) => row.perDay,
 }
 
 export function nextSort(sort: ScanSort, key: ScanKey): ScanSort {
@@ -90,9 +106,9 @@ function compare(sort: ScanSort) {
 export const sortScan = (rows: readonly ScanRow[], sort: ScanSort): ScanRow[] => [...rows].sort(compare(sort))
 
 // counts holds the rows each profession would show under the same name filter; null counts them all.
-export function viewScan(rows: readonly ScanRow[], { profession, name, showHidden, sort }: ScanQuery) {
+export function viewScan(rows: readonly ScanRow[], { profession, name, showHidden, minSold, sort }: ScanQuery) {
   const terms = termsOf(name)
-  const named = rows.filter((row) => matches(row.item.name, terms))
+  const named = rows.filter((row) => matches(row.item.name, terms) && (minSold === 0 || (row.soldPerDay ?? 0) >= minSold))
   const visible = (row: ScanRow) => showHidden || row.status === 'ready'
   const counts = new Map<Profession | null, number>([[null, 0]])
   for (const row of named.filter(visible)) {
@@ -104,15 +120,6 @@ export function viewScan(rows: readonly ScanRow[], { profession, name, showHidde
   return { rows: sortScan(matching.filter(visible), sort), hidden, counts }
 }
 
-export function bestMargins(rows: readonly ScanRow[], count: number): ScanRow[] {
-  const order = compare(DEFAULT_SCAN_SORT)
-  const best: ScanRow[] = []
-  for (const row of rows) {
-    if (row.status !== 'ready' || row.margin === null) continue
-    const at = best.findIndex((other) => order(row, other) < 0)
-    if (at !== -1) best.splice(at, 0, row)
-    else if (best.length < count) best.push(row)
-    if (best.length > count) best.pop()
-  }
-  return best
-}
+/** The first `count` craftable rows under `sort`, without the ones that have no value for it or would lose Kina. */
+export const bestRows = (rows: readonly ScanRow[], count: number, sort: RankSort): ScanRow[] =>
+  sortScan(rows.filter((row) => row.status === 'ready' && (VALUE[sort.key](row) ?? 0) > 0), sort).slice(0, count)

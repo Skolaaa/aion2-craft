@@ -23,6 +23,9 @@ either closes a gap those tools have already filled, or widens that edge.
 - Cost at risk: under the craft figure, the cost nine runs in ten come in under, from a seeded Monte Carlo over the plan tree that rolls every step's attempts and spends stock in tree order, and under rates the attempts nine runs in ten finish within.
 - Watchlist: a Watch button next to Add to list pins an item, and a Watching table above Best margins on the calculator home shows the pinned items' margins on every price refresh, held per world like the stock.
 - Profession leveling planner: the `leveling` view prices the cheapest route between two mastery levels per profession on the player's world, picking the recipe with the lowest Kina per EXP at each level, with the quest gate at 50 called out. EXP per craft is not published anywhere, so the planner ships the values measured on the Korean client and takes the player's own, per recipe, in a table under the route.
+- Sales volume: the exchange's 28-day units sold as Sold / day and Kina / day in the scanner, a volume filter, and a Best sellers table on the calculator home, so a big margin on something nobody buys no longer ranks first.
+- Sell tab: break-even and trial list prices, how many a budget makes, Kina per hour from the player's own craft time, and the most each material may cost before the craft stops paying.
+- Leveling comparison: every recipe of a profession with its crafts, Kina and Kina per EXP to the end level, sortable, as RuneScape's skill calculators list their methods.
 
 ## Next
 

@@ -103,6 +103,8 @@ interface Names {
   itemName(itemId: ItemId): string
   worldName: string
   taxRate: number
+  /** Units the verdict covers, 1 when left out. */
+  quantity?: number
 }
 
 export interface Segment {
@@ -128,18 +130,20 @@ function said(strings: TemplateStringsArray, ...parts: (string | Segment | reado
   return segments
 }
 
-function sellClause(margin: number, taxRate: number): Segment[] {
+function sellClause(margin: number, taxRate: number, quantity: number): Segment[] {
+  const what = quantity === 1 ? 'one' : `all ${kina(quantity)}`
   const tax: Segment = { kind: 'percent', text: taxLabel(taxRate) }
-  if (Math.round(margin) === 0) return said` Selling one would break even after ${tax} tax.`
-  return margin > 0 ? said` Selling one earns ${kinaOf(margin)} Kina after ${tax} tax.` : said` Selling one would lose ${kinaOf(-margin)} Kina after ${tax} tax.`
+  if (Math.round(margin) === 0) return said` Selling ${what} would break even after ${tax} tax.`
+  return margin > 0 ? said` Selling ${what} earns ${kinaOf(margin)} Kina after ${tax} tax.` : said` Selling ${what} would lose ${kinaOf(-margin)} Kina after ${tax} tax.`
 }
 
-export function sentenceOf(verdict: Verdict, { itemName, worldName, taxRate }: Names): Segment[] {
+export function sentenceOf(verdict: Verdict, { itemName, worldName, taxRate, quantity = 1 }: Names): Segment[] {
+  const need = quantity === 1 ? 'it if you need one' : `them if you need ${kina(quantity)}`
   switch (verdict.kind) {
     case 'craft':
-      return said`Craft it if you need one. Expected cost is ${kinaOf(verdict.gap)} Kina under the lowest listing.${sellClause(verdict.margin, taxRate)}`
+      return said`Craft ${need}. Expected cost is ${kinaOf(verdict.gap)} Kina under the lowest listing.${sellClause(verdict.margin, taxRate, quantity)}`
     case 'buy':
-      return said`Buy it if you need one. The lowest listing is ${kinaOf(verdict.gap)} Kina under the expected cost.${sellClause(verdict.margin, taxRate)}`
+      return said`Buy ${need}. The lowest listing is ${kinaOf(verdict.gap)} Kina under the expected cost.${sellClause(verdict.margin, taxRate, quantity)}`
     case 'even':
       return said`Either works. Crafting costs the same as the lowest listing.`
     case 'no-listing':
@@ -151,9 +155,9 @@ export function sentenceOf(verdict: Verdict, { itemName, worldName, taxRate }: N
       return said`${lead}Enter the missing prices to compare.`
     }
     case 'blocked': {
-      const need = verdict.profession ? `${verdict.profession} ${verdict.level}` : `mastery ${verdict.level}`
+      const level = verdict.profession ? `${verdict.profession} ${verdict.level}` : `mastery ${verdict.level}`
       const have = verdict.mastery === null ? '' : `, and your mastery is ${verdict.mastery}`
-      return said`Crafting ${itemName(verdict.itemId)} needs ${need}${have}.`
+      return said`Crafting ${itemName(verdict.itemId)} needs ${level}${have}.`
     }
   }
 }

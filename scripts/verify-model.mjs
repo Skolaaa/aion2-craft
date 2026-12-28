@@ -31,7 +31,7 @@ for (const { target_key: target } of targets) {
   const oracle = await fetchJson(`${API}/crafts/${target}?server=${SERVER}`)
   const market = new Map(oracle.steps.flatMap((s) => s.materials.map((m) => [
     m.material_key,
-    { lowest: m.unit_price, listings: 1, soldAvg: null, capturedAt: oracle.latest.captured_at },
+    { lowest: m.unit_price, listings: 1, soldAvg: null, unitsSold: null, capturedAt: oracle.latest.captured_at },
   ])))
   const prices = makePriceBook({ manual: new Map(), market, npc: new Map() })
   const plan = planCraft({ wanted: new Map([[target, 1]]), mastery: MASTERY, options: BUY_ONLY, world, prices })

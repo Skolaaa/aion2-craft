@@ -4,7 +4,7 @@ import { ladderCost, makePriceBook } from './priceBook.ts'
 import type { DepthLadder, MarketQuote } from './types.ts'
 
 const AT = '2026-10-27T04:00:00Z'
-const quote = (lowest: number, listings = 5): MarketQuote => ({ lowest, listings, soldAvg: null, capturedAt: AT })
+const quote = (lowest: number, listings = 5): MarketQuote => ({ lowest, listings, soldAvg: null, unitsSold: null, capturedAt: AT })
 const ladder = (levels: [number, number, number][], more: Partial<DepthLadder> = {}) => ladderOf(levels, { capturedAt: AT, ...more })
 
 const book = (market: Record<number, MarketQuote>, ladders: Record<number, DepthLadder> = {}, manual: Record<number, number> = {}) =>

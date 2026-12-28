@@ -39,7 +39,7 @@ function planned(recipes: Recipe[], market: Record<number, number>, wanted: [Ite
   }
   const prices = makePriceBook({
     manual: new Map(),
-    market: new Map(Object.entries(market).map(([id, lowest]) => [Number(id), { lowest, listings: 1, soldAvg: null, capturedAt: '' }])),
+    market: new Map(Object.entries(market).map(([id, lowest]) => [Number(id), { lowest, listings: 1, soldAvg: null, unitsSold: null, capturedAt: '' }])),
     npc: new Map(),
     ladders: new Map(),
   })

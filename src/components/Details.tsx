@@ -22,12 +22,14 @@ import { CountCell } from './CountCell.tsx'
 import { Glyph } from './Glyph.tsx'
 import { ItemCell } from './ItemCell.tsx'
 import { PriceCell } from './PriceCell.tsx'
+import { SellPanel } from './SellPanel.tsx'
 import { SourceCell } from './SourceCell.tsx'
 import { Table, type Column } from './Table.tsx'
 
 const TABS = [
   { id: 'buy', label: 'buy', title: 'What to buy' },
   { id: 'steps', label: 'steps', title: 'How it is made' },
+  { id: 'sell', label: 'sell', title: 'What to list it for' },
   { id: 'rates', label: 'rates', title: 'Rates' },
 ] as const
 
@@ -42,13 +44,15 @@ interface Props {
   link: string
   tab: DetailTab
   onTab(tab: DetailTab): void
-  /** The target whose rates to show. The tab is offered only when given, since rates are per item. */
+  /** The target whose sell and rates tabs to show. They are offered only when given, since both are per item. */
   rates?: TargetPlan
   /** The plan's cost at risk, for the attempts row of the rates tab. */
   risk?: CostAtRisk | null
+  /** Lets the sell tab set the open quantity to what a budget covers. */
+  onQuantity?(quantity: number): void
 }
 
-export function Details({ plan, planning, overrides, owned, sources, link, tab, onTab, rates, risk = null }: Props) {
+export function Details({ plan, planning, overrides, owned, sources, link, tab, onTab, rates, risk = null, onQuantity }: Props) {
   const base = useId()
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
   const narrow = useNarrow()
@@ -57,8 +61,8 @@ export function Details({ plan, planning, overrides, owned, sources, link, tab, 
   const copy = list.lines.length > 0 && (
     <CopyButton text={() => shoppingText(plan, list, { itemName: (itemId) => itemName(catalog, itemId), worldName: world.name, link })} />
   )
-  const tabs = rates ? TABS : TABS.filter(({ id }) => id !== 'rates')
-  const counts: Record<DetailTab, number | null> = { buy: list.lines.length, steps: stepCount(plan), rates: null }
+  const tabs = rates ? TABS : TABS.filter(({ id }) => id !== 'rates' && id !== 'sell')
+  const counts: Record<DetailTab, number | null> = { buy: list.lines.length, steps: stepCount(plan), sell: null, rates: null }
 
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
@@ -112,6 +116,7 @@ export function Details({ plan, planning, overrides, owned, sources, link, tab, 
             narrow={narrow}
           />
         )}
+        {tab === 'sell' && rates && <SellPanel plan={plan} target={rates} planning={planning} owned={owned} sources={sources} onQuantity={onQuantity} />}
         {tab === 'rates' && rates && <Rates target={rates} attemptsAtRisk={risk?.attempts[plan.targets.indexOf(rates)] ?? null} planning={planning} />}
       </div>
     </section>

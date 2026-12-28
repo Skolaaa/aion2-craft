@@ -53,6 +53,23 @@ export interface LevelingPlan {
   stuckAt: number | null
 }
 
+/** One recipe alone over the levels it can cover, the way a skill calculator lists its methods. */
+export interface RecipeRun {
+  /** Where the recipe unlocks, or `from` when that is later. */
+  from: number
+  attempts: number
+  exp: number
+  kina: number
+}
+
+/** What making only `recipe` costs from its unlock to `to`, or null when a level on the way cannot be crafted or priced. */
+export function recipeRun(input: LevelingInput, recipe: Recipe): RecipeRun | null {
+  const from = Math.max(input.from, recipe.masteryLevel)
+  if (from >= input.to) return null
+  const { stuckAt, attempts, exp, kina } = planLeveling({ ...input, from, candidates: [recipe] })
+  return stuckAt !== null || exp === 0 ? null : { from, attempts, exp, kina }
+}
+
 interface Pick {
   recipeId: RecipeId
   exp: number

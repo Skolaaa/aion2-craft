@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bestMargins, DEFAULT_SCAN_SORT, nextSort, sortScan, viewScan, type ScanQuery } from './scan.ts'
+import { bestRows, DAILY_SORT, DEFAULT_SCAN_SORT, nextSort, sortScan, viewScan, type ScanQuery } from './scan.ts'
 import { scanRow } from './scanRow.fixture.ts'
 
 const ROWS = [
@@ -11,7 +11,7 @@ const ROWS = [
   scanRow({ name: 'Bread', profession: 'Cooking', margin: null }),
 ]
 
-const query = (change: Partial<ScanQuery> = {}): ScanQuery => ({ profession: null, name: '', showHidden: false, sort: DEFAULT_SCAN_SORT, ...change })
+const query = (change: Partial<ScanQuery> = {}): ScanQuery => ({ profession: null, name: '', showHidden: false, minSold: 0, sort: DEFAULT_SCAN_SORT, ...change })
 const names = (change: Partial<ScanQuery> = {}) => viewScan(ROWS, query(change)).rows.map((r) => r.item.name)
 
 describe('viewScan', () => {
@@ -68,9 +68,27 @@ describe('nextSort', () => {
   })
 })
 
-describe('bestMargins', () => {
-  it('takes the highest margins among rows that have one', () => {
-    expect(bestMargins(ROWS, 2).map((r) => r.item.name)).toEqual(['Steel Sword', 'Iron Sword'])
-    expect(bestMargins(ROWS, 5).map((r) => r.item.name)).toEqual(['Steel Sword', 'Iron Sword', 'Silk Robe'])
+describe('bestRows', () => {
+  it('takes the highest margins and leaves out rows that lose Kina or have none', () => {
+    expect(bestRows(ROWS, 1, DEFAULT_SCAN_SORT).map((r) => r.item.name)).toEqual(['Steel Sword'])
+    expect(bestRows(ROWS, 5, DEFAULT_SCAN_SORT).map((r) => r.item.name)).toEqual(['Steel Sword', 'Iron Sword'])
+  })
+
+  it('ranks a small margin that sells often over a big one that rarely sells', () => {
+    const rows = [
+      scanRow({ name: 'Relic', margin: 900, soldPerDay: 0.1 }),
+      scanRow({ name: 'Potion', margin: 20, soldPerDay: 50 }),
+      scanRow({ name: 'Unsold', margin: 5000 }),
+    ]
+    expect(bestRows(rows, 5, DAILY_SORT).map((r) => r.item.name)).toEqual(['Potion', 'Relic'])
+  })
+})
+
+describe('the sales filter', () => {
+  it('drops slow sellers and items without statistics, from the counts too', () => {
+    const rows = [scanRow({ name: 'Slow', margin: 9, soldPerDay: 0.2 }), scanRow({ name: 'Fast', margin: 1, soldPerDay: 3 }), scanRow({ name: 'Unknown', margin: 5 })]
+    const view = viewScan(rows, query({ minSold: 1 }))
+    expect(view.rows.map((r) => r.item.name)).toEqual(['Fast'])
+    expect(view.counts.get(null)).toBe(1)
   })
 })
