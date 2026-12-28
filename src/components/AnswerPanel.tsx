@@ -6,6 +6,7 @@ import { itemName, type Craftable } from '../state/craftables.ts'
 import { kina, plural, signedKina, taxLabel, toneOf } from '../state/format.ts'
 import { gradeName } from '../state/grade.ts'
 import { SIDE } from '../market/worlds.ts'
+import { salesLabel, soldPerDay } from '../state/profit.ts'
 import type { OpenSetting } from '../state/openSetting.ts'
 import type { Planning } from '../state/planning.ts'
 import { MAX_QUANTITY, type Target } from '../state/target.ts'
@@ -146,16 +147,19 @@ function Figures({ answer, plan, risk, planning, stepNote, ownPrice, surface, on
           ? 'needs a listing or your price'
           : `after ${taxLabel(taxRate)} tax`
 
+  const sales = soldPerDay(planning.market.get(itemId))
+  const salesNote = sales === null ? null : sales === 0 ? 'no sale in 28 days' : `sells ${salesLabel(sales)} a day`
+
   return (
     <>
-      <p className="verdict" aria-live="polite">{typeset(sentenceOf(verdict, { itemName: nameOf, worldName: world.name, taxRate }))}</p>
+      <p className="verdict" aria-live="polite">{typeset(sentenceOf(verdict, { itemName: nameOf, worldName: world.name, taxRate, quantity }))}</p>
       <dl className="figures">
         <Figure label="craft" value={craft === null ? null : kina(craft)} empty="No total" sub={riskNote(risk)}>{craftNote}</Figure>
         <Figure label="buy" value={buy === null ? null : kina(buy)} empty="No listing">
           {buyNote}
           {market !== null && <Sparkline itemId={itemId} worldId={world.id} surface={surface} />}
         </Figure>
-        <Figure label="margin" value={margin === null ? null : signedKina(margin)} empty="No margin" tone={toneOf(margin, 'kina')}>{marginNote}</Figure>
+        <Figure label="margin" value={margin === null ? null : signedKina(margin)} empty="No margin" tone={toneOf(margin, 'kina')} sub={salesNote}>{marginNote}</Figure>
       </dl>
     </>
   )

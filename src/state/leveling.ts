@@ -1,8 +1,9 @@
-import { QUEST_LEVEL } from '../domain/leveling.ts'
+import { QUEST_LEVEL, type RecipeRun } from '../domain/leveling.ts'
 import { MAX_MASTERY, type Catalog, type Mastery, type Profession, type Recipe, type RecipeId } from '../domain/types.ts'
 import { clamp } from './number.ts'
 import { planWanted, type Planning } from './planning.ts'
 import { PROFESSIONS } from './setup.ts'
+import type { Sort } from './scan.ts'
 import { isFiniteNumber, isRecord, type Parse } from './usePersistentState.ts'
 
 /** The success EXP of one craft: what the player measured, else the seed, else null. */
@@ -92,4 +93,25 @@ export function levelRange({ profession, from, to }: LevelingView, mastery: Mast
   const start = from ?? (mastery[profession] >= MAX_MASTERY ? 1 : clamp(mastery[profession], 1, MAX_MASTERY - 1))
   const end = to ?? (start < QUEST_LEVEL ? QUEST_LEVEL : MAX_MASTERY)
   return { from: start, to: Math.max(end, start + 1) }
+}
+
+export type RecipeSort = Sort<'recipe' | 'crafts' | 'kina' | 'perExp'>
+
+const RUN_VALUE: Record<Exclude<RecipeSort['key'], 'recipe'>, (run: RecipeRun) => number> = {
+  crafts: (run) => run.attempts,
+  kina: (run) => run.kina,
+  perExp: (run) => run.kina / run.exp,
+}
+
+/** Orders the comparison table. `recipe` is by unlock level, and a recipe without a run stays last either way. */
+export function compareRecipes(runs: ReadonlyMap<RecipeId, RecipeRun | null>, { key, direction }: RecipeSort) {
+  const sign = direction === 'asc' ? 1 : -1
+  const byLevel = (a: Recipe, b: Recipe) => a.masteryLevel - b.masteryLevel || a.id - b.id
+  if (key === 'recipe') return (a: Recipe, b: Recipe) => sign * byLevel(a, b)
+  return (a: Recipe, b: Recipe) => {
+    const x = runs.get(a.id)
+    const y = runs.get(b.id)
+    if (!x || !y) return x ? -1 : y ? 1 : byLevel(a, b)
+    return sign * (RUN_VALUE[key](x) - RUN_VALUE[key](y)) || byLevel(a, b)
+  }
 }

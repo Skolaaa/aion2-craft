@@ -174,6 +174,15 @@ gathered, dropped, crafted or sold. The glyph turns gold on hover and focus, and
 reads "Where to get Orichalcum Ore, on AION2 Hub". The scanner and the drawer keep plain names.
 On a phone the glyph can drop to its own line when the name fills the last one.
 
+Sell: a tab between `steps` and `rates`, for one item only. A line on what the world sold in 28 days
+and how many days of that the open quantity is, then one table of list prices: Break even, Average
+sale, Lowest listing (or Your price) and a Try a price row that changes nothing else. `Your run` has
+two rows: a budget in Kina, which says how many it makes and offers `Set quantity to N`, and the
+seconds one attempt takes the player, which gives the run's time and Kina per hour. Nobody publishes
+craft times, so that field starts empty and never guesses. `Most to pay` lists each bought material
+with the unit price at which the craft stops paying, tightest first. The margin figure carries
+`sells 3.2 a day` as its second line.
+
 Scanner: Ledger's left rail (All plus five professions with counts; chips that wrap under
 900 px), the name filter, the hidden-rows line with "Show them", and one table: Item
 (icon, grade-coloured name, profession and level in mono), Craft cost, Market lowest, Margin,
@@ -183,6 +192,11 @@ phones the title is followed by the chips and the filter alone (the top bar alre
 tax and the price age), the table keeps Item, Margin and `%` with the same tappable sort
 headers, names end in an ellipsis instead of wrapping, rows are 52 px, and the hidden-rows
 line moves under the list. No sparkline: it would cost one history request per row.
+Two more columns, Sold / day and Kina / day, weigh a margin by what sells: Kina / day is the margin at
+the lower of the listing and the average sale times a day of the 28-day volume, a ceiling because other
+crafters share those sales. `sells at least` filters by volume (any, 1 a week, 1 a day, 10 a day). On a
+phone `rank by` picks margin or Kina a day, and the chosen one is the last column. The calculator home
+shows `Best sellers`, ranked by Kina / day, above Best margins.
 
 Leveling: the title `Level a profession on Kaisinel`, then one row of controls. The profession is a
 `Segmented`, `from` and `to` are small mono fields, and `Count selling what you make` is a checkbox,
@@ -191,8 +205,9 @@ sells at the lower of the lowest listing and the 28-day average and only where i
 and that the route uses single crafts. The route table lists one recipe per stretch of levels (name, `level 5 to 50`
 in mono, Crafts, Kina, Kina per EXP, EXP) with a totals row. A negative Kina is a gain, so it reads
 signed and green. A line follows when the route crosses level 50, which needs the upgrade quest, or
-stops where no recipe with a known EXP unlocks. `EXP per craft` is a second table of every recipe of
-the profession below the end level, each with an EXP field (gold once the player entered it) and a
+stops where no recipe with a known EXP unlocks. `Every recipe compared` is a second table of every recipe of
+the profession below the end level, with the crafts, Kina and Kina per EXP to reach it on that recipe alone
+(sortable, blank without an EXP or a price), each with an EXP field (gold once the player entered it) and a
 source of `yours`, `measured` or `unknown`. On phones the profession segments stay on one row, the
 fields and the checkbox wrap under them, and the tables keep Recipe and Kina or EXP with names ending
 in an ellipsis.

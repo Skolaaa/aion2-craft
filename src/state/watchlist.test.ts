@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_SCAN_SORT } from './scan.ts'
+import { DEFAULT_SCAN_SORT, type ScanSort } from './scan.ts'
 import { scanRow } from './scanRow.fixture.ts'
 import { parseEntries } from './useItemMap.ts'
 import { parseWatched, watchedRows } from './watchlist.ts'
@@ -24,7 +24,7 @@ describe('parseWatched', () => {
 })
 
 describe('watchedRows', () => {
-  const names = (watched: number[], sort = DEFAULT_SCAN_SORT) => watchedRows(ROWS, new Set(watched), sort).map((r) => r.item.name)
+  const names = (watched: number[], sort: ScanSort = DEFAULT_SCAN_SORT) => watchedRows(ROWS, new Set(watched), sort).map((r) => r.item.name)
 
   it('keeps only the watched rows and sorts them by the given sort', () => {
     expect(names([2, 3, 1])).toEqual(['Steel Sword', 'Iron Sword', 'Silk Robe'])

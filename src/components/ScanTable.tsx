@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { ItemId } from '../domain/types.ts'
 import { kina, plural, signedKina, toneOf } from '../state/format.ts'
+import { salesLabel } from '../state/profit.ts'
 import type { ScanKey, ScanRow, ScanSort } from '../state/scan.ts'
 import { HeatChip } from './HeatChip.tsx'
 import { useNarrow } from '../state/useNarrow.ts'
@@ -18,8 +19,8 @@ function rowTitle(row: ScanRow) {
   return `${row.listings} ${plural(row.listings, 'listing', 'listings')}, ${sold}`
 }
 
-function scanColumns(onOpen: (itemId: ItemId) => void, narrow: boolean): Column<ScanRow, ScanKey>[] {
-  return [
+function scanColumns(onOpen: (itemId: ItemId) => void, narrow: boolean, daily: boolean): Column<ScanRow, ScanKey>[] {
+  const columns: Column<ScanRow, ScanKey>[] = [
     {
       key: 'item',
       header: 'Item',
@@ -61,7 +62,25 @@ function scanColumns(onOpen: (itemId: ItemId) => void, narrow: boolean): Column<
       width: narrow ? 72 : undefined,
       render: (row) => <HeatChip marginPct={row.marginPct} />,
     },
+    {
+      key: 'soldPerDay',
+      header: 'Sold / day',
+      numeric: true,
+      hideNarrow: true,
+      sortable: true,
+      render: (row) => (row.soldPerDay === null ? null : salesLabel(row.soldPerDay)),
+    },
+    {
+      key: 'perDay',
+      header: 'Kina / day',
+      numeric: true,
+      sortable: true,
+      width: narrow ? 100 : undefined,
+      render: (row) => (row.perDay === null ? null : <span className={toneOf(row.perDay, 'kina')}>{signedKina(row.perDay)}</span>),
+    },
   ]
+  // A phone fits one column after the margin: the daily figure when the table is ranked by it, else the percentage.
+  return narrow ? columns.filter(({ key }) => key !== (daily ? 'marginPct' : 'perDay')) : columns
 }
 
 interface Props {
@@ -79,7 +98,7 @@ export function ScanTable({ label, rows, empty, onOpen, sort, onSort }: Props) {
     <Table
       className="scan-table"
       label={label}
-      columns={scanColumns(onOpen, narrow)}
+      columns={scanColumns(onOpen, narrow, sort?.key === 'perDay')}
       rows={rows}
       rowKey={(row) => String(row.item.id)}
       rowTitle={rowTitle}

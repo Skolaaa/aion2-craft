@@ -90,12 +90,16 @@ export function directoryFromServers(raw: unknown): WorldDirectory {
 
 export const fetchWorlds = async (): Promise<WorldDirectory> => directoryFromServers(await getJson('/servers'))
 
-function parseQuote(raw: unknown): [ItemId, MarketQuote] {
+// Only the sales columns need this, so a value the app cannot read leaves them empty rather than failing every price.
+const unitsOrNull = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null)
+
+export function parseQuote(raw: unknown): [ItemId, MarketQuote] {
   const item = record(raw, 'item')
   return [num(item.item_key, 'item_key'), {
     lowest: numOrNull(item.price, 'price'),
     listings: numOrNull(item.listings, 'listings') ?? 0,
     soldAvg: numOrNull(item.sold_avg_price, 'sold_avg_price'),
+    unitsSold: unitsOrNull(item.units_sold),
     capturedAt: str(item.captured_at, 'captured_at'),
   }]
 }
@@ -232,7 +236,8 @@ const newest = (quotes: Map<ItemId, MarketQuote>) =>
 export const loadSnapshot = (serverId: number): QuoteSnapshot | null =>
   readStored(STORAGE_KEY(serverId), (raw) => {
     const { fetchedAt, quotes } = raw as { fetchedAt: string; quotes: [ItemId, MarketQuote][] }
-    const map = new Map(quotes)
+    // A snapshot saved before the app read sales has no unitsSold.
+    const map = new Map(quotes.map(([itemId, quote]) => [itemId, { ...quote, unitsSold: unitsOrNull(quote.unitsSold) }]))
     return { serverId, fetchedAt, capturedAt: newest(map), quotes: map }
   })
 

@@ -17,10 +17,11 @@ interface Shape {
   margin: number | null
   status?: TargetStatus
   cost?: number | null
+  soldPerDay?: number | null
 }
 
 /** One scan row for the state tests, with the lowest listing derived from the cost and the margin. */
-export function scanRow({ id = nextId++, name, profession = 'Blacksmithing', margin, status = 'ready', cost = 1000 }: Shape): ScanRow {
+export function scanRow({ id = nextId++, name, profession = 'Blacksmithing', margin, status = 'ready', cost = 1000, soldPerDay = null }: Shape): ScanRow {
   return {
     item: { id, name, grade: 'Rare', icon: null },
     profession,
@@ -34,5 +35,7 @@ export function scanRow({ id = nextId++, name, profession = 'Blacksmithing', mar
     listings: 1,
     margin,
     marginPct: margin === null || cost === null ? null : margin / cost,
+    soldPerDay,
+    perDay: margin === null || soldPerDay === null ? null : margin * soldPerDay,
   }
 }

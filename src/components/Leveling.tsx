@@ -1,9 +1,9 @@
-import { useDeferredValue, useMemo } from 'react'
-import { planLeveling, type LevelingSegment } from '../domain/leveling.ts'
+import { useDeferredValue, useMemo, useState } from 'react'
+import { planLeveling, recipeRun, type LevelingInput, type RecipeRun, type LevelingSegment } from '../domain/leveling.ts'
 import { MAX_MASTERY, type Item, type Recipe } from '../domain/types.ts'
 import { MASTERY_EXP } from '../data/mastery.ts'
 import { decimal, kina, signedKina, taxLabel, toneOf } from '../state/format.ts'
-import { craftRecipes, DEFAULT_LEVELING, expOf, levelRange, levelingCandidates, netKinaPerAttempt, parseLevelingView } from '../state/leveling.ts'
+import { compareRecipes, craftRecipes, DEFAULT_LEVELING, expOf, levelRange, levelingCandidates, netKinaPerAttempt, parseLevelingView, type RecipeSort } from '../state/leveling.ts'
 import { itemName } from '../state/craftables.ts'
 import type { Planning } from '../state/planning.ts'
 import { PROFESSIONS } from '../state/setup.ts'
@@ -29,7 +29,7 @@ interface Step extends LevelingSegment {
 }
 
 type RouteKey = 'recipe' | 'crafts' | 'kina' | 'perExp' | 'exp'
-type ExpKey = 'recipe' | 'exp' | 'source'
+type ExpKey = 'recipe' | 'exp' | 'crafts' | 'kina' | 'perExp' | 'source'
 
 // Kina spent is positive. A negative figure is a gain, so it reads signed and in the gain tone.
 function spent(value: number) {
@@ -59,21 +59,27 @@ export function Leveling({ planning, freshness }: Props) {
   const deferred = useDeferredValue(planning)
   const { yours } = craftExp
   const candidates = useMemo(() => levelingCandidates(deferred, profession, yours), [deferred, profession, yours])
-  const result = useMemo(
-    () =>
-      planLeveling({
-        profession,
-        from,
-        to,
-        mastery: deferred.mastery,
-        catalog: deferred.catalog,
-        table: MASTERY_EXP,
-        candidates,
-        expOf: (recipe) => expOf(deferred.catalog, yours, recipe.id) ?? 0,
-        kinaPerAttempt: (recipe, level) => netKinaPerAttempt(deferred, recipe, level, sell),
-      }),
-    [deferred, candidates, profession, from, to, sell, yours],
-  )
+  const input = useMemo<LevelingInput>(() => {
+    // The route and the comparison ask for the same recipe at the same level, and each answer is a whole plan.
+    const priced = new Map<string, number>()
+    return {
+      profession,
+      from,
+      to,
+      mastery: deferred.mastery,
+      catalog: deferred.catalog,
+      table: MASTERY_EXP,
+      candidates,
+      expOf: (recipe) => expOf(deferred.catalog, yours, recipe.id) ?? 0,
+      kinaPerAttempt: (recipe, level) => {
+        const key = `${recipe.id}@${level}`
+        const kina = priced.get(key) ?? netKinaPerAttempt(deferred, recipe, level, sell)
+        priced.set(key, kina)
+        return kina
+      },
+    }
+  }, [deferred, candidates, profession, from, to, sell, yours])
+  const result = useMemo(() => planLeveling(input), [input])
 
   const loading = freshness.pending
   const steps = useMemo<Step[]>(
@@ -107,10 +113,19 @@ export function Leveling({ planning, freshness }: Props) {
     [catalog, profession, to],
   )
 
+  const [sort, setSort] = useState<RecipeSort>({ key: 'recipe', direction: 'asc' })
+  const runs = useMemo(
+    () => new Map<number, RecipeRun | null>(loading ? [] : known.map((recipe) => [recipe.id, input.expOf(recipe) > 0 ? recipeRun(input, recipe) : null])),
+    [loading, known, input],
+  )
+  const compared = useMemo(() => [...known].sort(compareRecipes(runs, sort)), [known, runs, sort])
+  const runOf = (recipe: Recipe) => runs.get(recipe.id) ?? null
+
   const expColumns: Column<Recipe, ExpKey>[] = [
     {
       key: 'recipe',
       header: 'Recipe',
+      sortable: true,
       render: (recipe) => (
         <ItemCell
           item={catalog.items.get(recipe.product.itemId)}
@@ -125,7 +140,7 @@ export function Leveling({ planning, freshness }: Props) {
     },
     {
       key: 'exp',
-      header: 'EXP',
+      header: 'EXP each',
       numeric: true,
       width: narrow ? 100 : undefined,
       render: (recipe) => {
@@ -138,6 +153,39 @@ export function Leveling({ planning, freshness }: Props) {
             onSave={(exp) => craftExp.save(recipe.id, exp)}
           />
         )
+      },
+    },
+    {
+      key: 'crafts',
+      header: `Crafts to ${to}`,
+      numeric: true,
+      hideNarrow: true,
+      sortable: true,
+      render: (recipe) => {
+        const run = runOf(recipe)
+        return run && kina(Math.ceil(run.attempts))
+      },
+    },
+    {
+      key: 'kina',
+      header: `Kina to ${to}`,
+      numeric: true,
+      hideNarrow: true,
+      sortable: true,
+      render: (recipe) => {
+        const run = runOf(recipe)
+        return run && spent(run.kina)
+      },
+    },
+    {
+      key: 'perExp',
+      header: narrow ? 'Per EXP' : 'Kina per EXP',
+      numeric: true,
+      sortable: true,
+      width: narrow ? 84 : undefined,
+      render: (recipe) => {
+        const run = runOf(recipe)
+        return run && perExp(run.kina, run.exp)
       },
     },
     {
@@ -207,16 +255,21 @@ export function Leveling({ planning, freshness }: Props) {
 
       <section className="stack" aria-labelledby="leveling-exp-title">
         <div className="stack-tight">
-          <h2 className="section-title" id="leveling-exp-title"><span>EXP per craft</span></h2>
+          <h2 className="section-title" id="leveling-exp-title"><span>Every recipe compared</span></h2>
           <p className="meta">
-            The game shows the mastery EXP after each craft. Enter it for a recipe and the route uses it. Measured values come from the Korean client, whose mastery table matches.
+            What it takes to reach level {to} making only that recipe, from level {from} or where it unlocks. A negative Kina is a gain. The game shows the mastery EXP after each craft. Enter it for a recipe and the route uses it. Measured values come from the Korean client, whose mastery table matches.
           </p>
         </div>
         <Table
           className="leveling-table exp-table"
-          label="EXP per craft"
+          label="Every recipe compared"
           columns={expColumns}
-          rows={known}
+          rows={compared}
+          sort={sort}
+          onSort={(key) => {
+            if (key === 'exp' || key === 'source') return
+            setSort((previous) => ({ key, direction: previous.key === key && previous.direction === 'asc' ? 'desc' : 'asc' }))
+          }}
           rowKey={(recipe) => String(recipe.id)}
           empty={`No recipe of ${label} unlocks below level ${to}.`}
         />

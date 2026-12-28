@@ -4,7 +4,7 @@ import { makePriceBook } from '../domain/priceBook.ts'
 import type { MarketQuote, Mastery, PlanOptions, Recipe } from '../domain/types.ts'
 import type { World } from '../market/worlds.ts'
 import { craftIndexFor } from './craftables.ts'
-import { DEFAULT_LEVELING, expOf, levelRange, levelingCandidates, netKinaPerAttempt, parseLevelingView } from './leveling.ts'
+import { compareRecipes, DEFAULT_LEVELING, expOf, levelRange, levelingCandidates, netKinaPerAttempt, parseLevelingView } from './leveling.ts'
 import type { Planning } from './planning.ts'
 
 const ORE = 1
@@ -59,7 +59,7 @@ function planningOf(recipes: Recipe[], listed: Record<number, number | { lowest:
   const market = new Map<number, MarketQuote>(
     Object.entries(listed).map(([id, quote]) => {
       const { lowest, soldAvg } = typeof quote === 'number' ? { lowest: quote, soldAvg: quote } : quote
-      return [Number(id), { lowest, listings: 3, soldAvg, capturedAt: '' }]
+      return [Number(id), { lowest, listings: 3, soldAvg, unitsSold: null, capturedAt: '' }]
     }),
   )
   const prices = makePriceBook({ manual: new Map(), market, npc: new Map() })
@@ -181,5 +181,19 @@ describe('levelRange', () => {
 
   it('prefers the levels the view holds levels', () => {
     expect(levelRange({ ...DEFAULT_LEVELING, from: 63, to: 70 }, at(10))).toEqual({ from: 63, to: 70 })
+  })
+})
+
+describe('compareRecipes', () => {
+  it('orders by the run and keeps recipes without one last both ways', () => {
+    const recipes = [1, 2, 3].map((id) => ({ id, masteryLevel: id }) as Recipe)
+    const runs = new Map([
+      [1, null],
+      [2, { from: 1, attempts: 4, exp: 10, kina: 50 }],
+      [3, { from: 1, attempts: 2, exp: 10, kina: -20 }],
+    ])
+    const order = (direction: 'asc' | 'desc') => [...recipes].sort(compareRecipes(runs, { key: 'perExp', direction })).map(({ id }) => id)
+    expect(order('asc')).toEqual([3, 2, 1])
+    expect(order('desc')).toEqual([2, 3, 1])
   })
 })
